@@ -32,7 +32,8 @@ import {
   saveStoredGoogleState,
   initGoogleAuthListener,
   useGoogleState,
-  defaultGoogleState
+  defaultGoogleState,
+  extractGoogleUserProfile
 } from '@/lib/googleAuth';
 import { gmailService, driveService, calendarService, DEFAULT_EMAIL_TEMPLATES } from '@/lib/googleWorkspace';
 import { GoogleIntegrationState, GoogleDriveFile } from '@/types/funnel';
@@ -78,19 +79,20 @@ export const GoogleWorkspaceIntegrations: React.FC = () => {
     setIsConnecting(true);
     try {
       const { user, accessToken, state } = await signInWithGoogleWorkspace();
+      const profile = extractGoogleUserProfile(user);
       
       // Update global user profile in store
       updateUser({
-        name: user.displayName || (user.email ? user.email.split('@')[0].replace(/[._-]/g, ' ') : 'Utilisateur Google'),
-        email: user.email || '',
-        avatar: user.photoURL || ''
+        name: profile.name,
+        email: profile.email,
+        avatar: profile.photoUrl
       });
 
       // Sync with Supabase if configured
       await supabaseService.saveGoogleIntegration({
-        googleAccountEmail: user.email || '',
-        googleAccountName: user.displayName || '',
-        avatarUrl: user.photoURL || '',
+        googleAccountEmail: profile.email || '',
+        googleAccountName: profile.name || '',
+        avatarUrl: profile.photoUrl || '',
         accessToken: accessToken,
         calendarSettings: state.calendarSettings
       });
@@ -98,7 +100,7 @@ export const GoogleWorkspaceIntegrations: React.FC = () => {
       showToast({
         type: 'success',
         title: 'Compte Google connecté avec succès ! 🎉',
-        message: `Connecté en tant que ${user.email}. Gmail, Drive et Calendar sont actifs.`
+        message: `Connecté en tant que ${profile.email || profile.name}. Gmail, Drive et Calendar sont actifs.`
       });
     } catch (err: any) {
       console.error('Connection error:', err);
@@ -283,6 +285,7 @@ export const GoogleWorkspaceIntegrations: React.FC = () => {
                       src={googleState.photoUrl} 
                       alt="Google Avatar" 
                       className="w-8 h-8 rounded-full border border-white/20"
+                      referrerPolicy="no-referrer"
                     />
                   ) : (
                     <div className="w-8 h-8 rounded-full bg-indigo-500 text-white flex items-center justify-center font-bold text-xs">

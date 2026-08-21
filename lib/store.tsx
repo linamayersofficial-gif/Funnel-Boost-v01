@@ -24,7 +24,7 @@ import {
   createDefaultBlocksForStepType
 } from './mockData';
 import { supabaseService, isSupabaseConfigured } from './supabase';
-import { initGoogleAuthListener, disconnectGoogleWorkspace } from './googleAuth';
+import { initGoogleAuthListener, disconnectGoogleWorkspace, extractGoogleUserProfile } from './googleAuth';
 
 interface Toast {
   id: string;
@@ -261,15 +261,13 @@ export const FunnelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const unsubscribe = initGoogleAuthListener(
       (firebaseUser) => {
         if (firebaseUser) {
-          const googleName = firebaseUser.displayName || (firebaseUser.email ? firebaseUser.email.split('@')[0].replace(/[._-]/g, ' ') : 'Utilisateur Google');
-          const googleEmail = firebaseUser.email || '';
-          const googlePhoto = firebaseUser.photoURL || '';
+          const profile = extractGoogleUserProfile(firebaseUser);
 
           setUser(prev => {
             const updated: UserProfile = {
-              name: googleName,
-              email: googleEmail,
-              avatar: googlePhoto,
+              name: profile.name,
+              email: profile.email,
+              avatar: profile.photoUrl,
               role: prev?.role || 'Créateur & Marketer',
               plan: prev?.plan || 'Pro',
               company: prev?.company || 'Mon Entreprise',
@@ -379,14 +377,12 @@ export const FunnelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Auth
   const loginWithGoogle = (firebaseUser: any) => {
     if (!firebaseUser) return;
-    const googleName = firebaseUser.displayName || (firebaseUser.email ? firebaseUser.email.split('@')[0].replace(/[._-]/g, ' ') : 'Utilisateur Google');
-    const googleEmail = firebaseUser.email || '';
-    const googlePhoto = firebaseUser.photoURL || '';
+    const profile = extractGoogleUserProfile(firebaseUser);
 
     const newUser: UserProfile = {
-      name: googleName,
-      email: googleEmail,
-      avatar: googlePhoto,
+      name: profile.name,
+      email: profile.email,
+      avatar: profile.photoUrl,
       role: 'Créateur & Marketer',
       plan: 'Pro',
       company: 'Mon Entreprise',
@@ -400,7 +396,7 @@ export const FunnelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     showToast({
       type: 'success',
       title: 'Connexion Google réussie',
-      message: `Bienvenue, ${googleName} !`
+      message: `Bienvenue, ${profile.name} !`
     });
   };
 

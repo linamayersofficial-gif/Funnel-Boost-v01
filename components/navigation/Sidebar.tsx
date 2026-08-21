@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { FunnelBoostLogo } from '@/components/ui/FunnelBoostLogo';
 import { usePathname, useRouter } from 'next/navigation';
 import { useFunnel } from '@/lib/store';
 import {
@@ -69,23 +69,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, onCloseMobile })
         }`}
       >
         {/* Brand Logo & Header */}
-        <div className="h-14 flex items-center justify-between px-5 border-b border-slate-100">
-          <Link href="/dashboard" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-lg overflow-hidden shadow-xs border border-indigo-100 flex items-center justify-center bg-slate-900 shrink-0">
-              <Image
-                src="/logo.png"
-                alt="FunnelBoost Logo"
-                width={32}
-                height={32}
-                className="w-full h-full object-cover"
-                referrerPolicy="no-referrer"
-              />
-            </div>
-            <div>
-              <span className="font-extrabold text-base tracking-tight text-slate-950">
-                FunnelBoost
-              </span>
-            </div>
+        <div className="h-14 flex items-center justify-between px-4 border-b border-slate-100">
+          <Link href="/dashboard" className="flex items-center gap-2 group">
+            <FunnelBoostLogo variant="full" size="sm" />
           </Link>
           {onCloseMobile && (
             <button
@@ -114,12 +100,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, onCloseMobile })
                 onClick={onCloseMobile}
                 className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-all group ${
                   isActive
-                    ? 'bg-indigo-50 text-indigo-700 font-bold border border-indigo-100'
+                    ? 'bg-blue-50 text-blue-700 font-bold border border-blue-200/80'
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <Icon className={`w-4 h-4 transition-colors ${isActive ? 'text-indigo-600' : 'text-slate-400 group-hover:text-slate-600'}`} />
+                  <Icon className={`w-4 h-4 transition-colors ${isActive ? 'text-blue-600' : 'text-slate-400 group-hover:text-slate-600'}`} />
                   <span>{item.label}</span>
                 </div>
                 {item.badge && !isActive && (
@@ -128,7 +114,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, onCloseMobile })
                   </span>
                 )}
                 {isActive && (
-                  <ChevronRight className="w-3.5 h-3.5 text-indigo-400" />
+                  <ChevronRight className="w-3.5 h-3.5 text-blue-500" />
                 )}
               </Link>
             );
@@ -152,9 +138,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, onCloseMobile })
                   src={user.avatar}
                   alt={user.name || 'Utilisateur'}
                   className="w-8 h-8 rounded-full object-cover border border-slate-200"
+                  referrerPolicy="no-referrer"
                 />
               ) : (
-                <div className="w-8 h-8 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 border border-indigo-300">
+                <div className="w-8 h-8 rounded-full bg-[#2563EB] text-white text-xs font-bold flex items-center justify-center shrink-0 border border-blue-300">
                   {(user?.name || 'U').charAt(0).toUpperCase()}
                 </div>
               )}

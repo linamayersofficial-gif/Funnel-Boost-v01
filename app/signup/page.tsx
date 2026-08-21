@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { FunnelBoostLogo } from '@/components/ui/FunnelBoostLogo';
 import { useRouter } from 'next/navigation';
 import { useFunnel } from '@/lib/store';
 import { signInWithGoogleWorkspace } from '@/lib/googleAuth';
@@ -97,25 +97,13 @@ export default function SignupPage() {
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       {/* Brand Header */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <Link href="/" className="inline-flex items-center gap-2.5 group mb-4">
-          <div className="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center p-1.5 shadow-md group-hover:scale-105 transition-transform">
-            <Image
-              src="/logo.png"
-              alt="FunnelBoost"
-              width={32}
-              height={32}
-              className="object-contain"
-              priority
-            />
-          </div>
-          <span className="font-extrabold text-2xl tracking-tight text-slate-900">
-            FunnelBoost
-          </span>
+        <Link href="/" className="inline-block mb-4">
+          <FunnelBoostLogo variant="full" size="lg" showSlogan />
         </Link>
-        <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+        <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
           Créez votre compte gratuitement
         </h2>
-        <p className="mt-2 text-xs sm:text-sm text-slate-600">
+        <p className="mt-2 text-xs sm:text-sm text-[#64748B]">
           Profitez de 14 jours d&apos;essai complet sans carte bancaire
         </p>
       </div>
@@ -248,17 +236,17 @@ export default function SignupPage() {
                 type="checkbox"
                 checked={formData.acceptTerms}
                 onChange={e => setFormData({ ...formData, acceptTerms: e.target.checked })}
-                className="w-4 h-4 mt-0.5 rounded text-indigo-600 accent-indigo-600 focus:ring-indigo-500"
+                className="w-4 h-4 mt-0.5 rounded text-[#2563EB] accent-[#2563EB] focus:ring-blue-500"
               />
               <label htmlFor="terms" className="text-xs text-slate-600 cursor-pointer">
-                J&apos;accepte les <span className="font-semibold text-indigo-600">Conditions Générales</span> et la politique de confidentialité.
+                J&apos;accepte les <span className="font-semibold text-[#2563EB]">Conditions Générales</span> et la politique de confidentialité.
               </label>
             </div>
 
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 active:scale-98 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
+              className="w-full py-3 bg-[#2563EB] hover:bg-blue-700 active:scale-98 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
             >
               {isLoading ? (
                 <span>Création de votre espace en cours...</span>
@@ -274,7 +262,7 @@ export default function SignupPage() {
           <div className="text-center pt-2 border-t border-slate-100">
             <p className="text-xs text-slate-600">
               Vous avez déjà un compte ?{' '}
-              <Link href="/login" className="font-bold text-indigo-600 hover:text-indigo-700">
+              <Link href="/login" className="font-bold text-[#2563EB] hover:text-blue-700">
                 Se connecter
               </Link>
             </p>

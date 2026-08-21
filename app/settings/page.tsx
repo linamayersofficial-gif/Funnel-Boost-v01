@@ -30,8 +30,121 @@ import {
   Puzzle
 } from 'lucide-react';
 
+interface ProfileFormProps {
+  user: any;
+  updateUser: (data: any) => void;
+  showToast: (toast: any) => void;
+}
+
+function ProfileSettingsForm({ user, updateUser, showToast }: ProfileFormProps) {
+  const [profile, setProfile] = useState({
+    name: user?.name || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
+    company: user?.company || 'Mon Entreprise',
+    country: 'Côte d\'Ivoire (Abidjan)',
+    defaultCurrency: 'FCFA'
+  });
+
+  const handleSaveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateUser({
+      name: profile.name,
+      email: profile.email,
+      phone: profile.phone,
+      company: profile.company
+    });
+    showToast({
+      type: 'success',
+      title: 'Profil mis à jour ! 👤',
+      message: 'Vos informations personnelles ont été enregistrées.'
+    });
+  };
+
+  return (
+    <form key={user?.email || 'profile-form'} onSubmit={handleSaveProfile} className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4 max-w-2xl text-xs">
+      <h3 className="font-bold text-base text-slate-900 mb-3">Informations de Facturation & Compte</h3>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="block font-bold text-slate-700 mb-1">Nom & Prénom</label>
+          <input
+            type="text"
+            value={profile.name}
+            onChange={e => setProfile({ ...profile, name: e.target.value })}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+          />
+        </div>
+        <div>
+          <label className="block font-bold text-slate-700 mb-1">Nom de l&apos;Entreprise</label>
+          <input
+            type="text"
+            value={profile.company}
+            onChange={e => setProfile({ ...profile, company: e.target.value })}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="block font-bold text-slate-700 mb-1">E-mail</label>
+          <input
+            type="email"
+            value={profile.email}
+            onChange={e => setProfile({ ...profile, email: e.target.value })}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+          />
+        </div>
+        <div>
+          <label className="block font-bold text-slate-700 mb-1">Téléphone WhatsApp</label>
+          <input
+            type="tel"
+            value={profile.phone}
+            onChange={e => setProfile({ ...profile, phone: e.target.value })}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="block font-bold text-slate-700 mb-1">Pays / Siège</label>
+          <input
+            type="text"
+            value={profile.country}
+            onChange={e => setProfile({ ...profile, country: e.target.value })}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+          />
+        </div>
+        <div>
+          <label className="block font-bold text-slate-700 mb-1">Devise Principale</label>
+          <select
+            value={profile.defaultCurrency}
+            onChange={e => setProfile({ ...profile, defaultCurrency: e.target.value })}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold"
+          >
+            <option value="FCFA">FCFA (Franc CFA XOF / XAF)</option>
+            <option value="EUR">EUR (€)</option>
+            <option value="USD">USD ($)</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="pt-3 flex justify-end">
+        <button
+          type="submit"
+          className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer"
+        >
+          Mettre à jour le profil
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export default function SettingsPage() {
-  const { showToast, funnels } = useFunnel();
+  const { user, updateUser, showToast, funnels } = useFunnel();
 
   const [activeTab, setActiveTab] = useState<'integrations' | 'payments' | 'database' | 'profile' | 'domains' | 'notifications'>('integrations');
   const [isTestingConnection, setIsTestingConnection] = useState(false);
@@ -47,30 +160,12 @@ export default function SettingsPage() {
     paypal: { enabled: false, clientId: 'client_id_...', secret: 'sec_...' }
   });
 
-  const [profile, setProfile] = useState({
-    name: 'Alexandre Belard',
-    email: 'alex@funnelboost.app',
-    phone: '+225 07 48 29 10 33',
-    company: 'Funnel Boost Global Ltd',
-    country: 'Côte d\'Ivoire (Abidjan)',
-    defaultCurrency: 'FCFA'
-  });
-
   const handleSavePayments = (e: React.FormEvent) => {
     e.preventDefault();
     showToast({
       type: 'success',
       title: 'Paramètres de paiement sauvegardés ! 💳',
       message: 'Vos clés d\'API et passerelles Mobile Money sont à jour.'
-    });
-  };
-
-  const handleSaveProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    showToast({
-      type: 'success',
-      title: 'Profil mis à jour ! 👤',
-      message: 'Vos informations personnelles ont été enregistrées.'
     });
   };
 
@@ -328,84 +423,7 @@ export default function SettingsPage() {
 
         {/* Tab 2: Profile */}
         {activeTab === 'profile' && (
-          <form onSubmit={handleSaveProfile} className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4 max-w-2xl text-xs">
-            <h3 className="font-bold text-base text-slate-900 mb-3">Informations de Facturation & Compte</h3>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Nom & Prénom</label>
-                <input
-                  type="text"
-                  value={profile.name}
-                  onChange={e => setProfile({ ...profile, name: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Nom de l&apos;Entreprise</label>
-                <input
-                  type="text"
-                  value={profile.company}
-                  onChange={e => setProfile({ ...profile, company: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">E-mail</label>
-                <input
-                  type="email"
-                  value={profile.email}
-                  onChange={e => setProfile({ ...profile, email: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Téléphone WhatsApp</label>
-                <input
-                  type="tel"
-                  value={profile.phone}
-                  onChange={e => setProfile({ ...profile, phone: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Pays / Siège</label>
-                <input
-                  type="text"
-                  value={profile.country}
-                  onChange={e => setProfile({ ...profile, country: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Devise Principale</label>
-                <select
-                  value={profile.defaultCurrency}
-                  onChange={e => setProfile({ ...profile, defaultCurrency: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold"
-                >
-                  <option value="FCFA">FCFA (Franc CFA XOF / XAF)</option>
-                  <option value="EUR">EUR (€)</option>
-                  <option value="USD">USD ($)</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="pt-3 flex justify-end">
-              <button
-                type="submit"
-                className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-md transition-all"
-              >
-                Mettre à jour le profil
-              </button>
-            </div>
-          </form>
+          <ProfileSettingsForm user={user} updateUser={updateUser} showToast={showToast} />
         )}
 
         {/* Tab 3: Domains */}

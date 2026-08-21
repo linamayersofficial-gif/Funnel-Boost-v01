@@ -1,0 +1,22 @@
+<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="fb-primary" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6" />
+      <stop offset="50%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+    <linearGradient id="fb-arrow" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="70%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#60A5FA" />
+    </linearGradient>
+    <linearGradient id="fb-light" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="100%" stop-color="#3B82F6" />
+    </linearGradient>
+  </defs>
+  <path d="M12 28C12 23.5 15.5 20 20 20H56L66 35H20C15.5 35 12 31.5 12 28Z" fill="url(#fb-primary)" />
+  <path d="M58 13L89 15L86 46L76 36L64 48L53 37L65 25L54 18L58 13Z" fill="url(#fb-arrow)" />
+  <rect x="22" y="44" width="46" height="13" rx="6.5" fill="url(#fb-primary)" />
+  <rect x="32" y="65" width="26" height="13" rx="6.5" fill="url(#fb-light)" />
+</svg>

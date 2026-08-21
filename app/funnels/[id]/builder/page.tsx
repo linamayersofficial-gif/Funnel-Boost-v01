@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useFunnel } from '@/lib/store';
@@ -10,6 +10,24 @@ import { PropertiesPanel } from '@/components/builder/PropertiesPanel';
 import { AICopywriterDrawer } from '@/components/builder/AICopywriterDrawer';
 import { PagePreviewModal } from '@/components/builder/PagePreviewModal';
 import { CanvasBlockRenderer } from '@/components/builder/CanvasBlockRenderer';
+import { SortableBlockItem } from '@/components/builder/SortableBlockItem';
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  KeyboardSensor,
+  useSensor,
+  useSensors,
+  DragStartEvent,
+  DragEndEvent,
+  DragOverlay
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  arrayMove
+} from '@dnd-kit/sortable';
 import { 
   ArrowLeft, 
   Monitor, 
@@ -26,7 +44,8 @@ import {
   Globe, 
   ChevronDown,
   Lock,
-  ExternalLink
+  ExternalLink,
+  GripVertical
 } from 'lucide-react';
 import { SharePublishModal } from '@/components/modals/SharePublishModal';
 
@@ -62,6 +81,9 @@ export default function FunnelBuilderPage() {
   // Selected block for right sidebar properties
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(() => activeStep?.blocks[0]?.id || null);
 
+  // Drag state (isolated)
+  const [activeDragId, setActiveDragId] = useState<string | null>(null);
+
   // Viewport mode: desktop, tablet, mobile
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
 
@@ -70,6 +92,18 @@ export default function FunnelBuilderPage() {
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  // dnd-kit sensors with 6px drag threshold to avoid blocking clicks on controls
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 6
+      }
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates
+    })
+  );
 
   const handleSelectStep = (stepId: string) => {
     setCurrentStepId(stepId);
@@ -81,6 +115,187 @@ export default function FunnelBuilderPage() {
       setHistoryIndex(0);
     }
   };
+
+  // Update blocks with history tracking
+  const pushBlocksChange = useCallback((newBlocks: PageBlock[]) => {
+    setBlocks(newBlocks);
+    setHistory(prevHistory => {
+      const newHistory = prevHistory.slice(0, historyIndex + 1);
+      return [...newHistory, newBlocks];
+    });
+    setHistoryIndex(prev => prev + 1);
+  }, [historyIndex]);
+
+  const handleUndo = useCallback(() => {
+    if (historyIndex > 0) {
+      const newIndex = historyIndex - 1;
+      setHistoryIndex(newIndex);
+      setBlocks(history[newIndex]);
+    }
+  }, [history, historyIndex]);
+
+  const handleRedo = useCallback(() => {
+    if (historyIndex < history.length - 1) {
+      const newIndex = historyIndex + 1;
+      setHistoryIndex(newIndex);
+      setBlocks(history[newIndex]);
+    }
+  }, [history, historyIndex]);
+
+  // Add block
+  const handleAddBlock = useCallback((type: BlockType) => {
+    const newBlock: PageBlock = {
+      id: `blk-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      type,
+      content: getInitialBlockContent(type),
+      style: getInitialBlockStyle(type)
+    };
+
+    setBlocks(prev => {
+      const updated = [...prev, newBlock];
+      pushBlocksChange(updated);
+      return updated;
+    });
+    setSelectedBlockId(newBlock.id);
+    showToast({
+      type: 'success',
+      title: 'Bloc ajouté !',
+      message: `Élément "${type}" inséré en bas de page.`
+    });
+  }, [pushBlocksChange, showToast]);
+
+  // Update single block
+  const handleUpdateBlock = useCallback((updatedBlock: PageBlock) => {
+    setBlocks(prev => {
+      const updated = prev.map(b => b.id === updatedBlock.id ? updatedBlock : b);
+      pushBlocksChange(updated);
+      return updated;
+    });
+  }, [pushBlocksChange]);
+
+  // Delete block
+  const handleDeleteBlock = useCallback((blockId: string) => {
+    setBlocks(prev => {
+      const updated = prev.filter(b => b.id !== blockId);
+      pushBlocksChange(updated);
+      if (selectedBlockId === blockId) {
+        setSelectedBlockId(updated[0]?.id || null);
+      }
+      return updated;
+    });
+    showToast({ type: 'info', title: 'Bloc supprimé' });
+  }, [selectedBlockId, pushBlocksChange, showToast]);
+
+  // Duplicate block
+  const handleDuplicateBlock = useCallback((blockId: string) => {
+    setBlocks(prev => {
+      const blockIndex = prev.findIndex(b => b.id === blockId);
+      if (blockIndex === -1) return prev;
+
+      const original = prev[blockIndex];
+      const duplicate: PageBlock = {
+        ...JSON.parse(JSON.stringify(original)),
+        id: `blk-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
+      };
+
+      const updated = [...prev];
+      updated.splice(blockIndex + 1, 0, duplicate);
+      pushBlocksChange(updated);
+      setSelectedBlockId(duplicate.id);
+      return updated;
+    });
+    showToast({ type: 'success', title: 'Bloc dupliqué' });
+  }, [pushBlocksChange, showToast]);
+
+  // Move block up / down
+  const handleMoveUp = useCallback((blockId: string) => {
+    setBlocks(prev => {
+      const index = prev.findIndex(b => b.id === blockId);
+      if (index <= 0) return prev;
+      const updated = [...prev];
+      const [moved] = updated.splice(index, 1);
+      updated.splice(index - 1, 0, moved);
+      pushBlocksChange(updated);
+      return updated;
+    });
+  }, [pushBlocksChange]);
+
+  const handleMoveDown = useCallback((blockId: string) => {
+    setBlocks(prev => {
+      const index = prev.findIndex(b => b.id === blockId);
+      if (index === -1 || index >= prev.length - 1) return prev;
+      const updated = [...prev];
+      const [moved] = updated.splice(index, 1);
+      updated.splice(index + 1, 0, moved);
+      pushBlocksChange(updated);
+      return updated;
+    });
+  }, [pushBlocksChange]);
+
+  // Drag and drop event handlers
+  const handleDragStart = useCallback((event: DragStartEvent) => {
+    setActiveDragId(event.active.id as string);
+  }, []);
+
+  const handleDragEnd = useCallback((event: DragEndEvent) => {
+    const { active, over } = event;
+    setActiveDragId(null);
+
+    if (!over || active.id === over.id) return;
+
+    setBlocks(prev => {
+      const oldIndex = prev.findIndex(b => b.id === active.id);
+      const newIndex = prev.findIndex(b => b.id === over.id);
+
+      if (oldIndex !== -1 && newIndex !== -1) {
+        const reordered = arrayMove(prev, oldIndex, newIndex);
+        pushBlocksChange(reordered);
+        return reordered;
+      }
+      return prev;
+    });
+  }, [pushBlocksChange]);
+
+  const handleDragCancel = useCallback(() => {
+    setActiveDragId(null);
+  }, []);
+
+  // Insert AI generated blocks
+  const handleInsertAIBlocks = useCallback((aiBlocks: PageBlock[]) => {
+    setBlocks(prev => {
+      const updated = [...prev, ...aiBlocks];
+      pushBlocksChange(updated);
+      return updated;
+    });
+    setSelectedBlockId(aiBlocks[0]?.id || null);
+  }, [pushBlocksChange]);
+
+  // Save changes to store (Drop-only / explicit save: zero network writes during dragging)
+  const handleSave = useCallback(() => {
+    if (!funnel || !activeStep) return;
+    setIsSaving(true);
+    updateStepBlocks(funnel.id, activeStep.id, blocks);
+    setTimeout(() => {
+      setIsSaving(false);
+      showToast({
+        type: 'success',
+        title: 'Modifications enregistrées ! 💾',
+        message: `L'étape "${activeStep.name}" a été mise à jour.`
+      });
+    }, 300);
+  }, [funnel, activeStep, blocks, updateStepBlocks, showToast]);
+
+  const selectedBlock = useMemo(() => {
+    return blocks.find(b => b.id === selectedBlockId) || null;
+  }, [blocks, selectedBlockId]);
+
+  const draggedBlock = useMemo(() => {
+    return activeDragId ? blocks.find(b => b.id === activeDragId) || null : null;
+  }, [blocks, activeDragId]);
+
+  const blockIds = useMemo(() => {
+    return blocks.map(b => b.id);
+  }, [blocks]);
 
   if (!funnel || !activeStep) {
     return (
@@ -98,131 +313,12 @@ export default function FunnelBuilderPage() {
     );
   }
 
-  // Update blocks with history tracking
-  const pushBlocksChange = (newBlocks: PageBlock[]) => {
-    setBlocks(newBlocks);
-    const newHistory = history.slice(0, historyIndex + 1);
-    setHistory([...newHistory, newBlocks]);
-    setHistoryIndex(newHistory.length);
-  };
-
-  const handleUndo = () => {
-    if (historyIndex > 0) {
-      const newIndex = historyIndex - 1;
-      setHistoryIndex(newIndex);
-      setBlocks(history[newIndex]);
-    }
-  };
-
-  const handleRedo = () => {
-    if (historyIndex < history.length - 1) {
-      const newIndex = historyIndex + 1;
-      setHistoryIndex(newIndex);
-      setBlocks(history[newIndex]);
-    }
-  };
-
-  // Add block
-  const handleAddBlock = (type: BlockType) => {
-    const newBlock: PageBlock = {
-      id: `blk-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      type,
-      content: getInitialBlockContent(type),
-      style: getInitialBlockStyle(type)
-    };
-
-    const updated = [...blocks, newBlock];
-    pushBlocksChange(updated);
-    setSelectedBlockId(newBlock.id);
-    showToast({
-      type: 'success',
-      title: 'Bloc ajouté !',
-      message: `Élément "${type}" inséré en bas de page.`
-    });
-  };
-
-  // Update single block
-  const handleUpdateBlock = (updatedBlock: PageBlock) => {
-    const updated = blocks.map(b => b.id === updatedBlock.id ? updatedBlock : b);
-    pushBlocksChange(updated);
-  };
-
-  // Delete block
-  const handleDeleteBlock = (blockId: string) => {
-    const updated = blocks.filter(b => b.id !== blockId);
-    pushBlocksChange(updated);
-    if (selectedBlockId === blockId) {
-      setSelectedBlockId(updated[0]?.id || null);
-    }
-    showToast({ type: 'info', title: 'Bloc supprimé' });
-  };
-
-  // Duplicate block
-  const handleDuplicateBlock = (blockId: string) => {
-    const blockIndex = blocks.findIndex(b => b.id === blockId);
-    if (blockIndex === -1) return;
-
-    const original = blocks[blockIndex];
-    const duplicate: PageBlock = {
-      ...JSON.parse(JSON.stringify(original)),
-      id: `blk-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
-    };
-
-    const updated = [...blocks];
-    updated.splice(blockIndex + 1, 0, duplicate);
-    pushBlocksChange(updated);
-    setSelectedBlockId(duplicate.id);
-    showToast({ type: 'success', title: 'Bloc dupliqué' });
-  };
-
-  // Move block up / down
-  const handleMoveUp = (blockId: string) => {
-    const index = blocks.findIndex(b => b.id === blockId);
-    if (index <= 0) return;
-    const updated = [...blocks];
-    const [moved] = updated.splice(index, 1);
-    updated.splice(index - 1, 0, moved);
-    pushBlocksChange(updated);
-  };
-
-  const handleMoveDown = (blockId: string) => {
-    const index = blocks.findIndex(b => b.id === blockId);
-    if (index === -1 || index >= blocks.length - 1) return;
-    const updated = [...blocks];
-    const [moved] = updated.splice(index, 1);
-    updated.splice(index + 1, 0, moved);
-    pushBlocksChange(updated);
-  };
-
-  // Insert AI generated blocks
-  const handleInsertAIBlocks = (aiBlocks: PageBlock[]) => {
-    const updated = [...blocks, ...aiBlocks];
-    pushBlocksChange(updated);
-    setSelectedBlockId(aiBlocks[0]?.id || null);
-  };
-
-  // Save changes to store
-  const handleSave = () => {
-    setIsSaving(true);
-    updateStepBlocks(funnel.id, activeStep.id, blocks);
-    setTimeout(() => {
-      setIsSaving(false);
-      showToast({
-        type: 'success',
-        title: 'Modifications enregistrées ! 💾',
-        message: `L'étape "${activeStep.name}" a été mise à jour.`
-      });
-    }, 400);
-  };
-
   // Viewport width styling
   const canvasWidthClass = {
     desktop: 'w-full max-w-4xl',
     tablet: 'w-[768px]',
     mobile: 'w-[375px]'
   }[viewport];
-
-  const selectedBlock = blocks.find(b => b.id === selectedBlockId) || null;
 
   return (
     <div className="h-screen w-screen bg-[#F3F4F6] text-slate-900 flex flex-col overflow-hidden select-none">
@@ -322,7 +418,7 @@ export default function FunnelBuilderPage() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setIsAICopywriterOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-md border border-indigo-200 transition-all"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-md border border-indigo-200 transition-all cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
             <span className="hidden md:inline">IA Copywriter</span>
@@ -330,7 +426,7 @@ export default function FunnelBuilderPage() {
 
           <button
             onClick={() => setIsPreviewModalOpen(true)}
-            className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-md flex items-center gap-1.5 transition-colors border border-slate-300 shadow-2xs"
+            className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-md flex items-center gap-1.5 transition-colors border border-slate-300 shadow-2xs cursor-pointer"
             title="Prévisualiser"
           >
             <Eye className="w-3.5 h-3.5" />
@@ -340,7 +436,7 @@ export default function FunnelBuilderPage() {
           <button
             onClick={handleSave}
             disabled={isSaving}
-            className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-98 text-white text-xs font-bold rounded-md shadow-xs flex items-center gap-1.5 transition-all disabled:opacity-50"
+            className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-98 text-white text-xs font-bold rounded-md shadow-xs flex items-center gap-1.5 transition-all disabled:opacity-50 cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
             <span>{isSaving ? 'Enregistrement...' : 'Enregistrer'}</span>
@@ -359,22 +455,22 @@ export default function FunnelBuilderPage() {
           onOpenAICopywriter={() => setIsAICopywriterOpen(true)}
         />
 
-        {/* Center Canvas Area */}
-        <main className="flex-1 overflow-y-auto bg-[#F3F4F6] p-4 sm:p-6 lg:p-8 flex flex-col items-center justify-start">
-          <div className={`${canvasWidthClass} bg-white rounded-xl shadow-lg border border-slate-200 flex flex-col overflow-hidden transition-all duration-300 min-h-[680px] my-auto`}>
-            {/* Browser Chrome Header */}
-            <div className="h-11 bg-slate-50 border-b border-slate-200/80 flex items-center px-4 gap-2 shrink-0">
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+        {/* Center Canvas Area with DndContext */}
+        <main className="flex-1 overflow-y-auto bg-[#F1F5F9] p-4 sm:p-6 lg:p-8 flex flex-col items-center justify-start">
+          <div className={`${canvasWidthClass} bg-white rounded-xl shadow-md border border-slate-200/90 flex flex-col overflow-hidden transition-all duration-300 min-h-[680px] my-auto`}>
+            {/* Canvas Artboard Step Bar */}
+            <div className="h-10 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between px-4 text-xs shrink-0">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#2563EB]" />
+                <span className="font-semibold text-slate-700">Étape {activeStep.stepNumber} : {activeStep.name}</span>
+                <span className="text-[10px] text-slate-400 font-mono">({activeStep.type})</span>
               </div>
-              <div className="mx-auto bg-white border border-slate-200 px-3 py-1 rounded text-[11px] text-slate-500 font-mono w-64 sm:w-80 text-center truncate">
-                funnelboost.app/{funnel.slug}/{activeStep.slug}
+              <div className="text-[11px] text-slate-500 font-mono bg-white px-2 py-0.5 rounded border border-slate-200">
+                /{activeStep.slug}
               </div>
             </div>
 
-            {/* Content Body */}
+            {/* Content Body with SortableContext */}
             <div className="p-6 sm:p-10 space-y-3 flex-1">
               {blocks.length === 0 ? (
                 <div className="p-12 text-center text-slate-400 space-y-3">
@@ -385,26 +481,53 @@ export default function FunnelBuilderPage() {
                   </p>
                   <button
                     onClick={() => handleAddBlock('heading')}
-                    className="px-3.5 py-1.5 bg-indigo-600 text-white rounded-md text-xs font-bold inline-flex items-center gap-1.5 shadow-xs"
+                    className="px-3.5 py-1.5 bg-indigo-600 text-white rounded-md text-xs font-bold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Ajouter un Titre</span>
                   </button>
                 </div>
               ) : (
-                blocks.map(block => (
-                  <CanvasBlockRenderer
-                    key={block.id}
-                    block={block}
-                    isSelected={selectedBlockId === block.id}
-                    isInteractive={false}
-                    onSelect={b => setSelectedBlockId(b.id)}
-                    onMoveUp={handleMoveUp}
-                    onMoveDown={handleMoveDown}
-                    onDuplicate={handleDuplicateBlock}
-                    onDelete={handleDeleteBlock}
-                  />
-                ))
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
+                  onDragCancel={handleDragCancel}
+                >
+                  <SortableContext
+                    items={blockIds}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    <div className="space-y-3">
+                      {blocks.map(block => (
+                        <SortableBlockItem
+                          key={block.id}
+                          block={block}
+                          isSelected={selectedBlockId === block.id}
+                          onSelect={b => setSelectedBlockId(b.id)}
+                          onMoveUp={handleMoveUp}
+                          onMoveDown={handleMoveDown}
+                          onDuplicate={handleDuplicateBlock}
+                          onDelete={handleDeleteBlock}
+                        />
+                      ))}
+                    </div>
+                  </SortableContext>
+
+                  {/* DragOverlay for super smooth, low-overhead drag preview */}
+                  <DragOverlay dropAnimation={{ duration: 150, easing: 'cubic-bezier(0.18, 0.67, 0.6, 1.22)' }}>
+                    {draggedBlock ? (
+                      <div className="opacity-90 shadow-2xl ring-2 ring-indigo-500 rounded-xl bg-white scale-[1.02] transform transition-transform pointer-events-none">
+                        <CanvasBlockRenderer
+                          block={draggedBlock}
+                          isSelected={true}
+                          isInteractive={false}
+                        />
+                      </div>
+                    ) : null}
+                  </DragOverlay>
+                </DndContext>
               )}
             </div>
           </div>

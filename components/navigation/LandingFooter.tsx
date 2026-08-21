@@ -2,30 +2,21 @@
 
 import React from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { FunnelBoostLogo } from '@/components/ui/FunnelBoostLogo';
 import { ShieldCheck, Heart, ArrowUpRight } from 'lucide-react';
 
 export const LandingFooter: React.FC = () => {
   return (
-    <footer className="bg-slate-950 text-slate-400 border-t border-slate-800 pt-16 pb-12">
+    <footer className="bg-[#0F172A] text-slate-400 border-t border-slate-800 pt-16 pb-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-5 gap-10 mb-12">
           {/* Brand */}
           <div className="md:col-span-2 space-y-4">
-            <Link href="/" className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center p-1 border border-slate-800 shadow-md">
-                <Image
-                  src="/logo.png"
-                  alt="FunnelBoost Logo"
-                  width={28}
-                  height={28}
-                  className="object-contain"
-                />
-              </div>
-              <span className="font-extrabold text-xl tracking-tight text-white">FunnelBoost</span>
+            <Link href="/" className="inline-block">
+              <FunnelBoostLogo variant="inverted" size="md" showSlogan />
             </Link>
             <p className="text-sm text-slate-400 max-w-sm leading-relaxed">
-              La plateforme SaaS tout-en-un de création de tunnels de vente haute conversion, intégrée nativement avec Chariow, Wave, Orange Money et Stripe.
+              La plateforme SaaS de création de tunnels de vente haute conversion, intégrée avec Wave, Orange Money, MoMo et Stripe.
             </p>
             <div className="flex items-center gap-2 text-xs text-emerald-400 font-semibold">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />

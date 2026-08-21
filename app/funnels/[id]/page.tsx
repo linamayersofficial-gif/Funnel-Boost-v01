@@ -1,10 +1,26 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { DashboardLayout } from '@/components/navigation/DashboardLayout';
 import { useFunnel } from '@/lib/store';
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  KeyboardSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  arrayMove
+} from '@dnd-kit/sortable';
+import { SortableStepItem } from '@/components/builder/SortableStepItem';
 import { 
   Plus, 
   ArrowLeft, 
@@ -56,6 +72,36 @@ export default function FunnelDetailPage() {
   const [editingStepId, setEditingStepId] = useState<string | null>(null);
   const [editingStepName, setEditingStepName] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 5
+      }
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates
+    })
+  );
+
+  const handleStepDragEnd = useCallback((event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id || !funnel) return;
+
+    const oldIndex = funnel.steps.findIndex(s => s.id === active.id);
+    const newIndex = funnel.steps.findIndex(s => s.id === over.id);
+
+    if (oldIndex !== -1 && newIndex !== -1) {
+      const reordered = arrayMove(funnel.steps, oldIndex, newIndex);
+      const renumbered = reordered.map((step, idx) => ({
+        ...step,
+        stepNumber: idx + 1,
+        nextStepId: idx < reordered.length - 1 ? reordered[idx + 1].id : undefined
+      }));
+      updateFunnel(funnel.id, { steps: renumbered });
+      showToast({ type: 'info', title: 'Étapes réorganisées 🔄' });
+    }
+  }, [funnel, updateFunnel, showToast]);
 
   if (!funnel) {
     return (
@@ -225,143 +271,43 @@ export default function FunnelDetailPage() {
         {/* Tab 1: Steps Timeline */}
         {activeTab === 'steps' && (
           <div className="space-y-4">
-            {funnel.steps.map((step, index) => {
-              const isFirst = index === 0;
-              const isLast = index === funnel.steps.length - 1;
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleStepDragEnd}
+            >
+              <SortableContext
+                items={funnel.steps.map(s => s.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                <div className="space-y-3">
+                  {funnel.steps.map((step, index) => {
+                    const isFirst = index === 0;
+                    const isLast = index === funnel.steps.length - 1;
 
-              const getStepBadgeColor = (type: string) => {
-                switch (type) {
-                  case 'optin': return 'bg-blue-50 text-blue-700 border-blue-200';
-                  case 'sales': return 'bg-amber-50 text-amber-700 border-amber-200';
-                  case 'checkout': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-                  case 'upsell': return 'bg-violet-50 text-violet-700 border-violet-200';
-                  case 'thankyou': return 'bg-teal-50 text-teal-700 border-teal-200';
-                  default: return 'bg-slate-50 text-slate-700 border-slate-200';
-                }
-              };
-
-              return (
-                <div
-                  key={step.id}
-                  className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs hover:border-indigo-200 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 group"
-                >
-                  {/* Left: Step Number, Title & Type */}
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-slate-900 text-white font-extrabold text-sm flex items-center justify-center shrink-0">
-                      {step.stepNumber}
-                    </div>
-
-                    <div className="min-w-0">
-                      {editingStepId === step.id ? (
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="text"
-                            value={editingStepName}
-                            onChange={e => setEditingStepName(e.target.value)}
-                            className="px-2 py-1 border border-indigo-400 rounded-lg text-xs font-bold"
-                          />
-                          <button
-                            onClick={() => handleSaveRename(step.id)}
-                            className="px-2 py-1 bg-emerald-600 text-white rounded-lg text-xs"
-                          >
-                            Valider
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-bold text-base text-slate-900 truncate">
-                            {step.name}
-                          </h3>
-                          <button
-                            onClick={() => handleStartRename(step.id, step.name)}
-                            className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-slate-700 transition-opacity"
-                            title="Renommer l'étape"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
-
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${getStepBadgeColor(step.type)}`}>
-                          {step.type}
-                        </span>
-                        <span className="text-xs text-slate-400 font-mono">
-                          /{step.slug}
-                        </span>
-                        <span className="text-[11px] text-slate-400">
-                          • {step.blocks.length} blocs
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Middle: Step Metrics */}
-                  <div className="grid grid-cols-3 gap-3 p-2.5 bg-slate-50 rounded-xl border border-slate-100 text-center text-xs">
-                    <div>
-                      <span className="text-[10px] text-slate-400 block font-medium">Visites</span>
-                      <span className="font-bold text-slate-800">{(step.stats?.visitors || 0).toLocaleString('fr-FR')}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 block font-medium">Actions</span>
-                      <span className="font-bold text-emerald-600">{step.stats?.conversions || 0}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 block font-medium">Passage</span>
-                      <span className="font-bold text-indigo-600">{step.stats?.conversionRate || 0}%</span>
-                    </div>
-                  </div>
-
-                  {/* Right: Step Actions & Reorder */}
-                  <div className="flex items-center gap-2 justify-end">
-                    {/* Reorder Up/Down */}
-                    <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
-                      <button
-                        onClick={() => moveStep(funnel.id, step.id, 'up')}
-                        disabled={isFirst}
-                        className="p-1.5 text-slate-500 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                        title="Monter"
-                      >
-                        <ArrowUp className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => moveStep(funnel.id, step.id, 'down')}
-                        disabled={isLast}
-                        className="p-1.5 text-slate-500 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                        title="Descendre"
-                      >
-                        <ArrowDown className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    <button
-                      onClick={() => duplicateStepInFunnel(funnel.id, step.id)}
-                      className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors"
-                      title="Dupliquer l'étape"
-                    >
-                      <Copy className="w-4 h-4" />
-                    </button>
-
-                    <button
-                      onClick={() => handleDeleteStep(step.id, step.name)}
-                      className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
-                      title="Supprimer l'étape"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-
-                    {/* Main CTA: Open Visual Editor */}
-                    <Link
-                      href={`/funnels/${funnel.id}/builder?step=${step.id}`}
-                      className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-98 text-white text-xs font-bold rounded-xl shadow-md shadow-indigo-600/20 flex items-center gap-1.5 transition-all"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>Éditeur Visuel</span>
-                    </Link>
-                  </div>
+                    return (
+                      <SortableStepItem
+                        key={step.id}
+                        step={step}
+                        index={index}
+                        isFirst={isFirst}
+                        isLast={isLast}
+                        funnelId={funnel.id}
+                        isEditing={editingStepId === step.id}
+                        editingName={editingStepName}
+                        onEditingNameChange={setEditingStepName}
+                        onSaveRename={() => handleSaveRename(step.id)}
+                        onStartRename={() => handleStartRename(step.id, step.name)}
+                        onMoveUp={() => moveStep(funnel.id, step.id, 'up')}
+                        onMoveDown={() => moveStep(funnel.id, step.id, 'down')}
+                        onDuplicate={() => duplicateStepInFunnel(funnel.id, step.id)}
+                        onDelete={() => handleDeleteStep(step.id, step.name)}
+                      />
+                    );
+                  })}
                 </div>
-              );
-            })}
+              </SortableContext>
+            </DndContext>
 
             {/* Visual Flow Helper */}
             <div className="p-4 bg-indigo-50/60 rounded-2xl border border-indigo-100 text-xs text-indigo-950 flex items-center justify-between">

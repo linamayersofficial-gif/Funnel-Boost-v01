@@ -10,12 +10,92 @@ import {
   User, 
   signOut 
 } from 'firebase/auth';
-import firebaseConfig from '../firebase-applet-config.json';
 import { GoogleIntegrationState } from '@/types/funnel';
+import rawFirebaseConfig from '../firebase-applet-config.json';
+
+// Load Firebase configuration safely from environment variables with fallback
+const fallbackConfig = (rawFirebaseConfig || {}) as Record<string, string>;
+
+const firebaseConfig = {
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || fallbackConfig.apiKey || '',
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || fallbackConfig.authDomain || '',
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || fallbackConfig.projectId || '',
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || fallbackConfig.storageBucket || '',
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || fallbackConfig.messagingSenderId || '',
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || fallbackConfig.appId || '',
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || fallbackConfig.measurementId || ''
+};
 
 // Initialize Firebase App safely
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
+
+export interface ExtractedGoogleProfile {
+  name: string;
+  email: string;
+  photoUrl: string;
+  uid: string;
+}
+
+/**
+ * Extract exact authenticated Google User profile without assumptions or fake fallbacks
+ */
+export function extractGoogleUserProfile(user: User | any): ExtractedGoogleProfile {
+  if (!user) {
+    return { name: '', email: '', photoUrl: '', uid: '' };
+  }
+
+  // 1. Strict Display Name
+  let name = (user.displayName || '').trim();
+  if (!name && Array.isArray(user.providerData)) {
+    for (const provider of user.providerData) {
+      if (provider?.displayName?.trim()) {
+        name = provider.displayName.trim();
+        break;
+      }
+    }
+  }
+
+  // 2. Strict Email
+  let email = (user.email || '').trim();
+  if (!email && Array.isArray(user.providerData)) {
+    for (const provider of user.providerData) {
+      if (provider?.email?.trim()) {
+        email = provider.email.trim();
+        break;
+      }
+    }
+  }
+
+  // If display name is absent, derive neatly from email
+  if (!name && email) {
+    const rawPart = email.split('@')[0];
+    name = rawPart
+      .replace(/[._-]/g, ' ')
+      .split(' ')
+      .filter(Boolean)
+      .map((w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(' ');
+  }
+
+  // 3. Strict Photo URL from Google Auth
+  let photoUrl = (user.photoURL || '').trim();
+  if (!photoUrl && Array.isArray(user.providerData)) {
+    for (const provider of user.providerData) {
+      if (provider?.photoURL?.trim()) {
+        photoUrl = provider.photoURL.trim();
+        break;
+      }
+    }
+  }
+
+  return {
+    name: name || 'Utilisateur Google',
+    email: email || '',
+    photoUrl: photoUrl || '',
+    uid: user.uid || user.id || ''
+  };
+}
 
 // All Google Workspace scopes requested
 export const GOOGLE_WORKSPACE_SCOPES = [
@@ -184,11 +264,13 @@ export const signInWithGoogleWorkspace = async (): Promise<{
     inMemoryUser = result.user;
     setGoogleAccessToken(accessToken);
 
+    const profile = extractGoogleUserProfile(result.user);
+
     const newState: GoogleIntegrationState = {
       connected: true,
-      email: result.user.email || null,
-      name: result.user.displayName || result.user.email?.split('@')[0] || 'Utilisateur Google',
-      photoUrl: result.user.photoURL || null,
+      email: profile.email || null,
+      name: profile.name,
+      photoUrl: profile.photoUrl || null,
       accessToken: accessToken,
       services: {
         gmail: true,
@@ -250,11 +332,13 @@ export const initGoogleAuthListener = (
     if (user) {
       inMemoryUser = user;
       const token = getGoogleAccessToken();
+      const profile = extractGoogleUserProfile(user);
+
       saveStoredGoogleState({
         connected: true,
-        email: user.email || null,
-        name: user.displayName || user.email?.split('@')[0] || 'Utilisateur Google',
-        photoUrl: user.photoURL || null,
+        email: profile.email || null,
+        name: profile.name,
+        photoUrl: profile.photoUrl || null,
         accessToken: token,
         services: { gmail: true, drive: true, calendar: true }
       });

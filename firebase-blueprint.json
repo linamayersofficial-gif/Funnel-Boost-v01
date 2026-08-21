@@ -1,0 +1,86 @@
+{
+  "entities": {
+    "funnel": {
+      "title": "Funnel",
+      "description": "Sales or marketing funnel configuration",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "maxLength": 150 },
+        "slug": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 500 },
+        "objective": { "type": "string", "enum": ["lead", "sales", "webinar", "custom"] },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "currency": { "type": "string" },
+        "userId": { "type": "string" },
+        "steps": { "type": "array" },
+        "updatedAt": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "name", "userId"]
+    },
+    "contact": {
+      "title": "Contact",
+      "description": "Funnel lead or captured contact",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 150 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "userId": { "type": "string" },
+        "funnelId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "email", "userId"]
+    },
+    "product": {
+      "title": "Product",
+      "description": "E-commerce or digital product attached to a funnel",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "maxLength": 150 },
+        "price": { "type": "number" },
+        "currency": { "type": "string" },
+        "userId": { "type": "string" }
+      },
+      "required": ["id", "name", "price", "userId"]
+    },
+    "order": {
+      "title": "Order",
+      "description": "Transaction order placed in a funnel",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orderNumber": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string" },
+        "status": { "type": "string" },
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "amount", "userId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/funnels/{funnelId}": {
+      "schema": "funnel",
+      "description": "User marketing funnels"
+    },
+    "/users/{userId}/contacts/{contactId}": {
+      "schema": "contact",
+      "description": "Leads and contacts"
+    },
+    "/users/{userId}/products/{productId}": {
+      "schema": "product",
+      "description": "User products"
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": "order",
+      "description": "Transaction orders"
+    }
+  }
+}

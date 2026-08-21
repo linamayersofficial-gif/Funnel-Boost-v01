@@ -38,7 +38,7 @@ interface CanvasBlockRendererProps {
   onTriggerAction?: (actionType: string, payload?: any) => void;
 }
 
-export const CanvasBlockRenderer: React.FC<CanvasBlockRendererProps> = ({
+const CanvasBlockRendererComponent: React.FC<CanvasBlockRendererProps> = ({
   block,
   isSelected = false,
   isInteractive = false,
@@ -661,3 +661,11 @@ export const CanvasBlockRenderer: React.FC<CanvasBlockRendererProps> = ({
     </div>
   );
 };
+
+export const CanvasBlockRenderer = React.memo(CanvasBlockRendererComponent, (prevProps, nextProps) => {
+  return (
+    prevProps.isSelected === nextProps.isSelected &&
+    prevProps.isInteractive === nextProps.isInteractive &&
+    prevProps.block === nextProps.block
+  );
+});

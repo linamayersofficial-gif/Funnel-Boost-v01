@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { FunnelBoostLogo } from '@/components/ui/FunnelBoostLogo';
 import { useRouter } from 'next/navigation';
 import { useFunnel } from '@/lib/store';
 import { signInWithGoogleWorkspace } from '@/lib/googleAuth';
@@ -83,25 +83,13 @@ export default function LoginPage() {
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       {/* Brand Header */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <Link href="/" className="inline-flex items-center gap-2.5 group mb-4">
-          <div className="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center p-1.5 shadow-md group-hover:scale-105 transition-transform">
-            <Image
-              src="/logo.png"
-              alt="FunnelBoost"
-              width={32}
-              height={32}
-              className="object-contain"
-              priority
-            />
-          </div>
-          <span className="font-extrabold text-2xl tracking-tight text-slate-900">
-            FunnelBoost
-          </span>
+        <Link href="/" className="inline-block mb-4">
+          <FunnelBoostLogo variant="full" size="lg" showSlogan />
         </Link>
-        <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+        <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
           Connexion à votre espace
         </h2>
-        <p className="mt-2 text-xs sm:text-sm text-slate-600">
+        <p className="mt-2 text-xs sm:text-sm text-[#64748B]">
           Gérez vos tunnels, analysez vos ventes et encaissez en Mobile Money
         </p>
       </div>
@@ -181,7 +169,7 @@ export default function LoginPage() {
                   placeholder="••••••••"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-900"
+                  className="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB] text-slate-900"
                 />
                 <button
                   type="button"
@@ -199,7 +187,7 @@ export default function LoginPage() {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={e => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded text-indigo-600 accent-indigo-600"
+                  className="w-4 h-4 rounded text-[#2563EB] accent-[#2563EB]"
                 />
                 <span>Se souvenir de moi</span>
               </label>
@@ -208,7 +196,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 active:scale-98 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
+              className="w-full py-3 bg-[#2563EB] hover:bg-blue-700 active:scale-98 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
             >
               {isLoading ? (
                 <span>Connexion en cours...</span>

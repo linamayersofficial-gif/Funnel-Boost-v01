@@ -295,6 +295,7 @@ export const Header: React.FC<HeaderProps> = ({
                   src={user.avatar}
                   alt={user?.name || 'Avatar'}
                   className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
                 />
               ) : (
                 <div className="w-full h-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">
