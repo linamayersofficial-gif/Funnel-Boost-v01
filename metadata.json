@@ -1,0 +1,6 @@
+{
+  "name": "Funnel Boost - SaaS Funnel Builder",
+  "description": "Plateforme SaaS complète de création, personnalisation et optimisation de tunnels de vente avec éditeur drag & drop, checkout multidevises et analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
